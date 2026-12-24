@@ -1,43 +1,44 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { useEffect, useState, useCallback } from 'react';
+import { api } from '../services/api';
 
 export default function Crops() {
   const [crops, setCrops] = useState<any[]>([]);
   const [newCrop, setNewCrop] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchCrops = async () => {
+  const fetchCrops = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      const res = await axios.get('http://localhost:5000/api/crops');
-      setCrops(res.data);
-    } catch (error) {
-      console.error('Error fetching crops:', error);
+      const res = await api.get('/crops');
+      setCrops(Array.isArray(res.data) ? res.data : []);
+    } catch (err: any) {
+      console.error('Error fetching crops:', err);
+      setError(err?.response?.data?.message || 'Failed to load crops');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const addCrop = async () => {
     if (!newCrop.trim()) return;
     try {
-      await axios.post('http://localhost:5000/api/crops', { name: newCrop });
+      await api.post('/crops', { name: newCrop.trim() });
       setNewCrop('');
       fetchCrops();
-    } catch (error) {
-      console.error('Error adding crop:', error);
+    } catch (err: any) {
+      console.error('Error adding crop:', err);
+      alert(err?.response?.data?.message || 'Failed to add crop');
     }
   };
 
-  useEffect(() => {
-    fetchCrops();
-  }, []);
+  useEffect(() => { fetchCrops(); }, [fetchCrops]);
 
   return (
     <div className="p-4 md:p-6">
       <h1 className="text-2xl font-bold mb-6">Crops Management</h1>
 
-      {/* Add Crop Form */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <input
           type="text"
@@ -54,7 +55,8 @@ export default function Crops() {
         </button>
       </div>
 
-      {/* Crops Table */}
+      {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
+
       <div className="bg-white rounded-xl shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[400px]">
@@ -73,7 +75,9 @@ export default function Crops() {
                 crops.map((crop) => (
                   <tr key={crop.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm">{crop.name}</td>
-                    <td className="px-4 py-3 text-sm">{new Date(crop.createdAt).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {crop.createdAt ? new Date(crop.createdAt).toLocaleDateString() : '—'}
+                    </td>
                   </tr>
                 ))
               )}

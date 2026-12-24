@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
+import { api } from '../services/api';
 
 export default function Operations() {
   const [budgets, setBudgets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    axios.get('http://localhost:5000/api/budget?year=2026&quarter=Q3')
-      .then((res) => {
-        setBudgets(res.data);
-        setLoading(false);
-      })
+    api.get('/budget?year=2026&quarter=Q3')
+      .then((res) => setBudgets(Array.isArray(res.data) ? res.data : []))
       .catch((err) => {
         console.error('Error fetching budgets:', err);
-        setLoading(false);
-      });
+        setError('Failed to load operations data');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -23,13 +22,17 @@ export default function Operations() {
 
       {loading ? (
         <p className="text-center text-gray-500">Loading operations data...</p>
+      ) : error ? (
+        <p className="text-center text-red-600">{error}</p>
       ) : budgets.length === 0 ? (
         <p className="text-center text-gray-500">No budgets found. Create one in Budget Management.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           {budgets.map((budget) => {
-            const usedPercent = (budget.usedAmount / budget.allocatedAmount) * 100;
-            const remaining = budget.allocatedAmount - budget.usedAmount;
+            const allocated = budget.allocatedAmount ?? 0;
+            const used = budget.usedAmount ?? 0;
+            const usedPercent = allocated > 0 ? (used / allocated) * 100 : 0;
+            const remaining = allocated - used;
 
             return (
               <div key={budget.id} className="bg-white p-4 md:p-6 rounded-xl shadow">
@@ -37,11 +40,11 @@ export default function Operations() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Allocated</span>
-                    <span className="font-medium">${budget.allocatedAmount.toLocaleString()}</span>
+                    <span className="font-medium">${allocated.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Used</span>
-                    <span className="font-medium text-red-600">${budget.usedAmount.toLocaleString()}</span>
+                    <span className="font-medium text-red-600">${used.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Remaining</span>
@@ -64,4 +67,4 @@ export default function Operations() {
       )}
     </div>
   );
-}
+}   

@@ -1,38 +1,59 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { api } from '../services/api';
 
-// ✅ Accept the callback prop
-export default function BudgetForm({ onBudgetCreated }: { onBudgetCreated: () => void }) {
+export default function BudgetForm({
+  onBudgetCreated,
+}: {
+  onBudgetCreated: (year: number, quarter: string) => void;
+}) {
   const [year, setYear] = useState(2026);
   const [quarter, setQuarter] = useState('Q3');
   const [category, setCategory] = useState('Operations');
   const [allocatedAmount, setAllocatedAmount] = useState(0);
   const [usedAmount, setUsedAmount] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMessage(null);
+    if (allocatedAmount <= 0) {
+      setMessage({ type: 'err', text: 'Allocated amount must be greater than 0.' });
+      return;
+    }
+    if (usedAmount < 0) {
+      setMessage({ type: 'err', text: 'Used amount cannot be negative.' });
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      await axios.post('http://localhost:5000/api/budget', {
+      await api.post('/budget', {
         year,
         quarter,
         category,
         allocatedAmount,
-        usedAmount
+        usedAmount,
       });
-      alert('Budget created successfully!');
-      onBudgetCreated(); // ✅ Tell parent to refresh the list
-      // Reset form
+      setMessage({ type: 'ok', text: 'Budget created successfully!' });
+      onBudgetCreated(year, quarter);
       setAllocatedAmount(0);
       setUsedAmount(0);
-    } catch (error) {
-      console.error('Error creating budget:', error);
+    } catch (err: any) {
+      console.error('Error creating budget:', err);
+      setMessage({
+        type: 'err',
+        text: err?.response?.data?.message || 'Failed to create budget.',
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-6 rounded-xl shadow">
+    <form onSubmit={handleSubmit} className="bg-white p-4 md:p-6 rounded-xl shadow">
       <h2 className="text-xl font-bold mb-4">Allocate Budget</h2>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium mb-1">Year</label>
           <input
@@ -78,7 +99,7 @@ export default function BudgetForm({ onBudgetCreated }: { onBudgetCreated: () =>
             className="w-full border rounded-lg px-3 py-2"
           />
         </div>
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <label className="block text-sm font-medium mb-1">Used Amount ($)</label>
           <input
             type="number"
@@ -88,12 +109,20 @@ export default function BudgetForm({ onBudgetCreated }: { onBudgetCreated: () =>
           />
         </div>
       </div>
+
+      {message && (
+        <p className={`mt-4 text-sm ${message.type === 'ok' ? 'text-green-600' : 'text-red-600'}`}>
+          {message.text}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700"
+        disabled={submitting}
+        className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:opacity-60"
       >
-        Allocate Budget
+        {submitting ? 'Saving...' : 'Allocate Budget'}
       </button>
     </form>
   );
-}
+} 
