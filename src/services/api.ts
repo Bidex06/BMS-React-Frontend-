@@ -2,6 +2,7 @@ import axios from 'axios';
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
+   timeout: 60000, // 60-second timeout to allow for Render cold starts
 });
 
 export const getDashboardData = async (crop?: string, region?: string) => {
